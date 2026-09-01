@@ -27,52 +27,204 @@ Any prose context is compiled once into this typed IR. Executable Python verifie
 
 **Result on CL-bench (1,899 tasks, 4 open base models):** Kimi K2.5 lifts from **15.4% → 21.4%** (+6.0pp, p<0.0001 vs Self-Refine), with gains concentrated on rule-dense sub-categories.
 
----
-
-## Repository status
-
-**🚧 Public release in progress.** We are in the process of cleaning up experimental code, cached completions, and evaluation scripts from a research-messy state into a reproducible public release. Expected release timeline:
-
-| Component | Status | ETA |
-|---|---|---|
-| Paper (arXiv v1) | ✅ Available | Sep 2026 |
-| CCA pipeline (`cca_core.py`) | 🔨 Cleaning | Mid-Sep 2026 |
-| CL-bench evaluation scripts | 🔨 Cleaning | Mid-Sep 2026 |
-| Cached completions (4 methods × 4 models × 1,899 tasks) | 📦 Packaging | Late Sep 2026 |
-| CCA-Adaptive gate (~30 lines) | 🔨 Cleaning | Late Sep 2026 |
-| LongBench-v2 adapter (503 tasks) | 🔨 Cleaning | Late Sep 2026 |
-| Baseline adapters (Self-Refine, Ctx2Skill, ReadAgent-P) | 🔨 Cleaning | Late Sep 2026 |
-| Per-item Dou 2026 Table 3 failure-mode labels | 📦 Packaging | Late Sep 2026 |
-| Multi-judge grades (Grok / Gemma / Mistral) with κ | 📦 Packaging | Late Sep 2026 |
-| 100-task human audit | 🗓 Planned | Oct 2026 |
-
-**Watch or star this repo** to be notified when releases land. Feel free to open an issue if you need a specific artefact urgently — we can prioritise.
+The runner is backend-agnostic: the same code runs on **OpenAI** (GPT-5.x), **Anthropic** (Claude series), or **AWS Bedrock**. Everything is set from the command line — you never edit a file to change the model or key.
 
 ---
 
-## Planned repository layout
+## Repository layout
 
 ```
-cca-emnlp2026/
-├── cca_core.py              # canonical CCA pipeline (Compiler → CodeGen → Reasoner-1 → Verifier → Reasoner-2)
-├── cca_adaptive.py          # one-line runtime gate on cca_meta.ir_ok
-├── prompts/                 # Compiler / CodeGen / Reasoner-1 / Reasoner-2 prompts (paper §3)
-├── runners/
-│   ├── run_clbench.py       # main CL-bench 1,899-task evaluation
-│   ├── run_longbench_v2.py  # LongBench-v2 503-task cross-benchmark probe
-│   └── run_ablation.py      # per-feature ablation (F1–F7)
-├── baselines/
-│   ├── self_refine.py       # Madaan 2023 same-weights baseline
-│   ├── ctx2skill.py         # Si et al. 2026 (ported)
-│   └── readagent_p.py       # Lee 2024 (ported)
-├── grading/                 # GPT-5.1 rubric grading + multi-judge audit
+.
+├── code/
+│   ├── cca_core.py          # CCA pipeline library (Compiler → CodeGen → Reasoner-1 → Reasoner-2)
+│   ├── run_cca.py           # CLI inference runner (this is what you run)
+│   ├── eval.py              # LLM-as-judge grader (binary pass/fail per CL-bench rubric)
+│   ├── config.py            # put your API keys here once (keys + paper-matching defaults)
+│   └── requirements.txt
 ├── data/
-│   ├── failure_modes.jsonl  # per-item Dou 2026 Table 3 labels
-│   └── judge_kappa.json     # inter-judge agreement stats
-└── docs/
-    ├── REPRODUCE.md         # step-by-step reproduction guide
-    └── EXPERIMENT_LOG.md    # notes on our experimental setup
+│   └── CL-bench.jsonl       # the benchmark — 1,899 tasks, bundled (86 MB)
+├── EXPERIMENT_DATA.md       # full paper results (4 methods × 5 models × 1,899 tasks)
+├── LICENSE                  # Apache 2.0
+└── README.md                # this file
 ```
+
+The benchmark data is bundled in `data/CL-bench.jsonl` (1,899 tasks); you don't need to download anything separately. (Same file also released at [`github.com/Tencent-Hunyuan/CL-bench`](https://github.com/Tencent-Hunyuan/CL-bench) under `data/`.)
+
+---
+
+## 1. Install
+
+```bash
+git clone https://github.com/TonyQJH/cca-emnlp2026.git
+cd cca-emnlp2026
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r code/requirements.txt
+```
+
+> `boto3` is only needed for the Bedrock backend; if you only run OpenAI/Anthropic you can skip it.
+
+## 2. Set your API keys (once)
+
+Open `code/config.py` and fill in:
+
+```python
+OPENAI_API_KEY    = "sk-..."        # for --provider openai  and the eval.py judge
+ANTHROPIC_API_KEY = "sk-ant-..."    # for --provider anthropic
+```
+
+`run_cca.py` and `eval.py` read these automatically, so you never have to pass `--api-key`. (A `--api-key` on the command line, or the `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` env vars, still override `config.py`.) `config.py` also pins the **paper-matching defaults** (temperature `0.0`, output cap `8192`, judge `gpt-5.1`) — leave those as-is for a faithful comparison.
+
+> ⚠️ `config.py` holds secrets. Do not commit real keys — the file is in the repo so users know where to put keys, but treat the copy on disk as sensitive.
+
+---
+
+## 3. Run CCA inference
+
+One model at a time. Output is a JSONL file (one graded-ready record per task), with automatic **resume** — re-run the exact same command to continue an interrupted run. (API key is read from `config.py`, so it is not on the command line.)
+
+**OpenAI (GPT-5.x):**
+```bash
+cd code
+python run_cca.py \
+  --provider openai --model gpt-5.1 \
+  --input ../data/CL-bench.jsonl \
+  --output ../outputs/cca_gpt51.jsonl \
+  --workers 8
+```
+Swap `--model gpt-5.1` for `gpt-5.2`, `gpt-5.4`, `gpt-5.5`, etc. — use the exact model id your account exposes.
+
+**Anthropic (Claude):**
+```bash
+cd code
+python run_cca.py \
+  --provider anthropic --model claude-opus-4-6 \
+  --input ../data/CL-bench.jsonl \
+  --output ../outputs/cca_claude.jsonl \
+  --workers 8
+```
+Use whatever Claude model id your account exposes for `--model`.
+
+**Smoke-test on a slice first** — always confirm your key/model work (and eyeball the cost) before committing to all 1,899 tasks. Make a small input and point the runner at it:
+```bash
+head -n 40 ../data/CL-bench.jsonl > ../data/smoke.jsonl
+python run_cca.py --provider openai --model gpt-5.1 \
+  --input ../data/smoke.jsonl --output ../outputs/smoke.jsonl
+```
+The full run is just the same command with `--input ../data/CL-bench.jsonl`; it **resumes**, so you can stop and restart it freely.
+
+### Useful flags
+| Flag | Meaning | Default |
+|---|---|---|
+| `--provider` | `openai` / `anthropic` / `bedrock` | (required) |
+| `--model` | exact API model id | (required) |
+| `--input` | CL-bench JSONL path | (required) |
+| `--output` | output JSONL path (resumes if exists) | (required) |
+| `--workers` | **parallelism**: how many context groups run concurrently | 8 |
+| `--api-key` | overrides `config.py` / env var | config.py |
+| `--temperature` | sampling temperature (0.0 = reproducible, matches paper) | config.py (0.0) |
+| `--max-output-tokens` | answer / reasoner output cap (the graded output) | config.py (8192) |
+| `--max-compiler-tokens` | Compiler IR output cap (kept larger so verbose models don't truncate the IR) | config.py (16384) |
+| `--max-context-chars` | compiler input cap (chars) | provider default |
+| `--max-reasoner-context` | reasoner context cap (chars) | provider default |
+| `--base-url` | OpenAI-compatible proxy/Azure endpoint | none |
+| `--region` | AWS region (**bedrock only**, ignored otherwise) | us-east-1 |
+
+> `--workers` is throughput, not a task cap: `--workers 8` runs 8 context groups at once. The runner always processes the whole `--input` file — to run on fewer tasks, feed it a smaller input (see the smoke-test slice above). Tune `--workers` to your account's rate limits.
+
+---
+
+## 4. Evaluate (grade pass/fail)
+
+CL-bench grades with a strong **LLM-as-judge** under all-or-nothing rubric scoring (a task passes only if **every** rubric criterion is met). The judge is **GPT-5.1 for every model under test** (set in `config.py`), so pass rates stay comparable no matter which model produced the answers — do not change it.
+
+```bash
+cd code
+python eval.py \
+  --input ../outputs/cca_gpt51.jsonl \
+  --output ../outputs/cca_gpt51_graded.jsonl \
+  --workers 8
+```
+
+`eval.py` reads the judge key + model from `config.py`, also resumes, and prints the headline number at the end:
+
+```
+📈 Solving Rate: 0.2140 (406/1899)
+
+📂 Scores by context_category:
+   Domain Knowledge Reasoning: total=663, score_1=..., rate=...
+   Rule System Application:    total=566, ...
+   Procedural Task Execution:  total=471, ...
+   Empirical Discovery & Simulation: total=199, ...
+```
+
+(Judge via a non-OpenAI endpoint: add `--base-url https://your-openai-compatible-endpoint/v1`.)
+
+---
+
+## 5. Where to see results
+
+- **Overall pass rate + per-category breakdown** — printed by `eval.py` at the end (re-run on a finished `*_graded.jsonl` to reprint without re-grading).
+- **Per-task detail** — each line of `*_graded.jsonl` has `score` (0/1), `grading_rationale`, `requirement_status`, plus the original `model_output`, `rubrics`, and `metadata`.
+- **Per-task CCA cost/behaviour** — each inference line carries a `cca_meta` block: `tokens_compiler_*`, `tokens_codegen_*`, `tokens_reasoner_1/2`, `tokens_total_per_task`, `n_violations`, `corrected`, `strategy`.
+
+---
+
+## Method (CCA)
+
+Four stages; the first two run **once per context** (amortized over every question that shares that context), the last two run **once per task**:
+
+1. **Compiler** — context → typed JSON IR (`rules.{must_do, must_not, conditional}`, `output_spec`, `available_tools`, `data_profile`).
+2. **CodeGen** — IR → up to three Python modules: `rule_checker`, `format_validator`, and (for data-rich contexts) `data_analyzer`.
+3. **Reasoner-1** — drafts an answer using the IR as an explicit checklist (plus the cached `data_analyzer` summary when applicable).
+4. **Reasoner-2 (correction)** — if the draft-time verifiers flag ≥ 2 concrete violations, regenerate with the violation list as feedback; otherwise keep the draft.
+
+---
+
+## Paper results (Pass Rate, full 1,899 tasks)
+
+These are the numbers from the paper's main table (AWS Bedrock open-weights models; see [EXPERIMENT_DATA.md](EXPERIMENT_DATA.md) for per-domain / per-sub-category / per-stage-token detail).
+
+| Method | Kimi K2.5 | GLM-5 | DeepSeek-V3.2 | Qwen3-Next-80B | **Avg** |
+|---|---|---|---|---|---|
+| Vanilla | 15.4% | 16.1% | 15.0% | 11.9% | 14.6% |
+| ReadAgent-P | 14.7% | 13.0% | 13.1% | 11.2% | 13.0% |
+| Ctx2Skill | 15.5% | 15.2% | 15.0% | 11.9% | 14.4% |
+| **CCA (ours)** | **21.4%** | **21.2%** | **17.7%** | **12.4%** | **18.2%** |
+
+**Δ vs Vanilla**: +6.0 (Kimi) / +5.1 (GLM-5) / +2.7 (DeepSeek) / +0.5 (Qwen3) pp — all p<0.01 by paired McNemar test.
+
+> The runner above targets OpenAI/Anthropic so you can reproduce the **method** on GPT-5.x and Claude; the paper's headline table used open-weights base models via Bedrock.
+
+---
+
+## Additional artefacts (planned release)
+
+Currently in this repo:
+- ✅ CCA core pipeline (`cca_core.py`, `run_cca.py`)
+- ✅ Rubric grader (`eval.py`)
+- ✅ CL-bench dataset (`data/CL-bench.jsonl`, 1,899 tasks)
+- ✅ Full paper results (`EXPERIMENT_DATA.md`)
+
+Landing shortly:
+- 🔨 CCA-Adaptive gate (~30 lines on `cca_meta.ir_ok`) — late Sep 2026
+- 🔨 LongBench-v2 adapter (503 multi-choice tasks, matched 16K max_tokens) — late Sep 2026
+- 🔨 Baseline adapters (Self-Refine, Ctx2Skill port, ReadAgent-P port) — late Sep 2026
+- 📦 Cached completions (4 methods × 4 models × 1,899 CL-bench + 503 LongBench-v2) — late Sep 2026
+- 📦 Per-item Dou 2026 Table 3 failure-mode labels — late Sep 2026
+- 📦 Multi-judge grades (Grok / Gemma / Mistral) with κ — late Sep 2026
+- 🗓 100-task human audit — Oct 2026
+
+Watch or star this repo to be notified. Feel free to open an issue if you need a specific artefact urgently.
+
+---
+
+## Notes
+
+- Inference temperature defaults to `0.0` (greedy) for reproducibility — this matches the paper's main table. Pass `--temperature 1.0` to study sampling robustness (paper Appendix I).
+- The Compiler emits a long JSON IR. Its output cap (`--max-compiler-tokens`, default 16384) is kept above the answer cap (`--max-output-tokens`, default 8192) so verbose models don't truncate the IR mid-JSON — a truncated IR would silently collapse CCA to plain prompting. The graded answer still uses the 8192 cap.
+- The Anthropic backend uses streaming, which is required once `--max-compiler-tokens` is large (the SDK refuses long non-streaming calls).
+- The Compiler can rarely emit an unparseable IR; the runner falls back to direct prompting for those tasks so no task is dropped.
+- Graded `*.jsonl` outputs are git-ignored (regenerate via the steps above).
 
 ---
 

@@ -1,0 +1,5 @@
+# CCA inference + evaluation dependencies
+openai>=1.40.0        # OpenAI backend (GPT-5.x) + eval.py judge
+anthropic>=0.40.0     # Anthropic backend (Claude series)
+boto3>=1.34.0         # AWS Bedrock backend (optional; only if --provider bedrock)
+tqdm>=4.66.0          # eval.py progress bar
