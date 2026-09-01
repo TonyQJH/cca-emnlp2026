@@ -262,4 +262,4 @@ Issues and questions are welcome via GitHub Issues.
 
 ## Acknowledgements
 
-The research presented in this paper was partially supported by the Research Grants Council of the Hong Kong Special Administrative Region, China (CUHK 2300246, RGC C1043-24G), (CUHK 14203425, RGC GRF 2151317), and CUHK 7010886.
+Supported in part by RGC grants and CUHK internal funding — see the paper for full acknowledgement.
