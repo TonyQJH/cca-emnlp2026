@@ -201,27 +201,6 @@ These are the numbers from the paper's main table (AWS Bedrock open-weights mode
 
 ---
 
-## Additional artefacts (planned release)
-
-Currently in this repo:
-- ✅ CCA core pipeline (`cca_core.py`, `run_cca.py`)
-- ✅ Rubric grader (`eval.py`)
-- ✅ CL-bench dataset (`data/CL-bench.jsonl`, 1,899 tasks)
-- ✅ Full paper results (`EXPERIMENT_DATA.md`)
-
-Landing shortly:
-- 🔨 CCA-Adaptive gate (~30 lines on `cca_meta.ir_ok`) — late Sep 2026
-- 🔨 LongBench-v2 adapter (503 multi-choice tasks, matched 16K max_tokens) — late Sep 2026
-- 🔨 Baseline adapters (Self-Refine, Ctx2Skill port, ReadAgent-P port) — late Sep 2026
-- 📦 Cached completions (4 methods × 4 models × 1,899 CL-bench + 503 LongBench-v2) — late Sep 2026
-- 📦 Per-item Dou 2026 Table 3 failure-mode labels — late Sep 2026
-- 📦 Multi-judge grades (Grok / Gemma / Mistral) with κ — late Sep 2026
-- 🗓 100-task human audit — Oct 2026
-
-Watch or star this repo to be notified. Feel free to open an issue if you need a specific artefact urgently.
-
----
-
 ## Notes
 
 - Inference temperature defaults to `0.0` (greedy) for reproducibility — this matches the paper's main table. Pass `--temperature 1.0` to study sampling robustness (paper Appendix I).
