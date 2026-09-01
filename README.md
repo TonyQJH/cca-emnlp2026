@@ -8,6 +8,10 @@ The Chinese University of Hong Kong · Macao Polytechnic University · Xi'an Jia
 
 📄 [Paper (arXiv)](https://arxiv.org/abs/TBD) · 📊 [OpenReview](https://openreview.net/forum?id=fkHzqnhdIY)
 
+![CCA architecture — Vanilla ICL "Fixed-Plate" (left) vs CCA "Movable Type" (right)](assets/architecture.png)
+
+*Left (red, "Fixed-Plate"): vanilla ICL pushes the long context through a single LLM forward pass — one overlooked rule fails the whole response.* *Right (green, "Movable Type"): CCA compiles the context into a typed IR (rules, exact terms, output schema), generates executable Python verifiers from the IR, drafts an answer with the IR as an explicit checklist, and regenerates with violation feedback if verifiers flag ≥2 violations.*
+
 ---
 
 ## What is CCA?
