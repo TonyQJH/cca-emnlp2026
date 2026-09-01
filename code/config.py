@@ -5,7 +5,7 @@ Fill in your API keys below once, and run_cca.py / eval.py will pick them up
 automatically — no need to pass --api-key on every command. A command-line
 --api-key always overrides what is set here.
 
-⚠️  SECURITY: this file holds secrets. This repository is PRIVATE. Do NOT make
+⚠️  SECURITY: this file holds secrets. This repository is PUBLIC — do NOT fill in real keys and commit. Do NOT make
     it public (or copy this file anywhere public) while real keys are filled in.
     If the repo is ever made public, blank these out and purge them from the git
     history first.
