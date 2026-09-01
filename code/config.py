@@ -5,13 +5,15 @@ Fill in your API keys below once, and run_cca.py / eval.py will pick them up
 automatically — no need to pass --api-key on every command. A command-line
 --api-key always overrides what is set here.
 
-⚠️  SECURITY: this file holds secrets. This repository is PUBLIC — do NOT fill in real keys and commit. Do NOT make
-    it public (or copy this file anywhere public) while real keys are filled in.
-    If the repo is ever made public, blank these out and purge them from the git
-    history first.
+⚠️  SECURITY: this repository is PUBLIC. Never commit real API keys — fill them
+    in on your local copy only. If you commit a key by accident, rotate it
+    immediately (deleting the commit is not enough; assume it's compromised).
+    Alternatively, leave this file blank and pass keys via env vars
+    (OPENAI_API_KEY, ANTHROPIC_API_KEY) or the CLI (--api-key).
 
-The inference defaults below are locked to the paper's experimental setup so the
-senior's GPT-5.x / Claude runs are directly comparable to our reported numbers.
+The inference defaults below are locked to the paper's experimental setup so
+reproduction runs on GPT-5.x / Claude / Bedrock are directly comparable to the
+numbers reported in the paper.
 """
 
 # ------------------------------------------------------------------
