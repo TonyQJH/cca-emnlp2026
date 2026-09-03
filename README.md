@@ -6,7 +6,7 @@ Official code repository for the EMNLP 2026 Findings paper:
 Jinhu Qi, Minda Hu, Wentao Zhang, Weiqiang Jin, Yanyu Chen, Junli Wang, Irwin King
 The Chinese University of Hong Kong · Macao Polytechnic University · Xi'an Jiaotong University · University of Science and Technology of China
 
-📄 [Paper (arXiv)](https://arxiv.org/abs/TBD) · 📊 [OpenReview](https://openreview.net/forum?id=fkHzqnhdIY)
+📄 [Paper (arXiv)](https://arxiv.org/abs/2609.00759) · 📊 [OpenReview](https://openreview.net/forum?id=fkHzqnhdIY)
 
 ![CCA architecture — Vanilla ICL "Fixed-Plate" (left) vs CCA "Movable Type" (right)](assets/architecture.png)
 
